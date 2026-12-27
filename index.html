@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>IPO Pulse Pro — Virtual IPO Exchange</title>
+
+  <!-- iOS Full-Screen Web App (PWA) Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="IPO Pulse Pro" />
+  <meta name="theme-color" content="#0b1120" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { --sat: env(safe-area-inset-top); --sab: env(safe-area-inset-bottom); }
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding-top: var(--sat);
+      padding-bottom: calc(76px + var(--sab));
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.7); }
+    .flash-up { animation: flashGreen 0.7s ease; }
+    .flash-down { animation: flashRed 0.7s ease; }
+    @keyframes flashGreen { 0% { background-color: rgba(16,185,129,0.35); } 100% { background-color: transparent; } }
+    @keyframes flashRed { 0% { background-color: rgba(239,68,68,0.35); } 100% { background-color: transparent; } }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 glass border-b border-slate-800 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-sky-500 flex items-center justify-center font-black text-slate-950 text-sm shadow-lg">IP</div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-extrabold text-base tracking-tight text-white leading-none">IPO Pulse Pro</h1>
+            <span id="syncBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">LIVE</span>
+          </div>
+          <p id="lastSyncText" class="text-[11px] text-slate-400">Auto-Sync + 100x Virtual Exchange</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <select id="userSwitcher" onchange="switchUser(this.value)" class="bg-slate-800 text-xs font-semibold text-white border border-slate-700 rounded-lg px-2.5 py-1.5 outline-none"></select>
+        <button onclick="syncLiveIPOs(true)" title="Sync Live IPOs" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 text-xs font-semibold px-2.5 py-1.5 rounded-lg">↻ Sync</button>
+      </div>
+    </div>
+
+    <!-- User Wallet & 100x Buying Power Bar -->
+    <div class="max-w-3xl mx-auto mt-2.5 grid grid-cols-3 gap-2 text-center">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+        <div class="text-[10px] text-slate-400 uppercase font-semibold">Virtual Cash</div>
+        <div id="hdrCash" class="text-sm font-extrabold text-emerald-400">₹0</div>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+        <div class="text-[10px] text-slate-400 uppercase font-semibold">100x Trade Limit</div>
+        <div id="hdrLimit" class="text-sm font-extrabold text-sky-400">₹0</div>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+        <div class="text-[10px] text-slate-400 uppercase font-semibold">Margin Used</div>
+        <div id="hdrMargin" class="text-sm font-extrabold text-amber-400">₹0</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Rumour Ticker -->
+  <div class="bg-slate-900/90 border-b border-slate-800 px-4 py-1.5">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 overflow-hidden">
+        <span class="shrink-0 w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <p id="rumourTicker" class="text-xs text-slate-300 truncate">Auto Rumour Engine Active — Tracking Mainboard & SME GMP...</p>
+      </div>
+      <button id="autoToggleBtn" onclick="toggleAutoEngine()" class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AUTO: ON</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-4 pt-4">
+
+    <!-- TAB 1: MARKET / IPO RATES -->
+    <section id="tab-market" class="space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+          <button onclick="setFilter('ALL')" id="flt-ALL" class="flt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950">All</button>
+          <button onclick="setFilter('Mainboard')" id="flt-Mainboard" class="flt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">Mainboard</button>
+          <button onclick="setFilter('SME')" id="flt-SME" class="flt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">SME</button>
+        </div>
+        <input id="searchInput" oninput="renderMarket()" placeholder="Search IPO..." class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white w-36 outline-none" />
+      </div>
+      <div id="ipoList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: MY TRADES & COMPULSORY PANs -->
+    <section id="tab-trades" class="hidden space-y-3">
+      <div class="glass rounded-2xl p-3.5 flex items-center justify-between">
+        <div>
+          <h2 class="font-bold text-sm text-white">My Bulk Application Trades</h2>
+          <p class="text-[11px] text-amber-400">PAN submission is compulsory 1 day before Allotment Date.</p>
+        </div>
+        <span id="tradeCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200">0 Trades</span>
+      </div>
+      <div id="tradesList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: BULK PAN ALLOTMENT CHECKER -->
+    <section id="tab-allotment" class="hidden space-y-3">
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-sm text-white">Bulk PAN Allotment Checker</h2>
+          <button onclick="pullPansFromTrades()" class="text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 px-2.5 py-1 rounded-lg">Pull From My Trades</button>
+        </div>
+        <select id="allotIpoSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none"></select>
+        <textarea id="bulkPanInput" rows="4" placeholder="Paste PAN numbers (one per line or comma separated) e.g.&#10;ABCDE1234F&#10;PQRST5678K" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono outline-none"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="loadSamplePans()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2.5 rounded-xl">Load 10 Sample PANs</button>
+          <button onclick="runBulkAllotment()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold py-2.5 rounded-xl">Check All PANs</button>
+        </div>
+      </div>
+
+      <div id="allotmentResultsBox" class="hidden glass rounded-2xl p-4 space-y-3">
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-900 rounded-xl p-2"><div class="text-[10px] text-slate-400">Total</div><div id="alTotal" class="font-extrabold text-sm">0</div></div>
+          <div class="bg-emerald-500/15 border border-emerald-500/30 rounded-xl p-2"><div class="text-[10px] text-emerald-300">Allotted</div><div id="alWon" class="font-extrabold text-sm text-emerald-400">0</div></div>
+          <div class="bg-rose-500/15 border border-rose-500/30 rounded-xl p-2"><div class="text-[10px] text-rose-300">Not Allotted</div><div id="alLost" class="font-extrabold text-sm text-rose-400">0</div></div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="copyWhatsAppSummary()" class="flex-1 bg-emerald-600 text-white text-xs font-bold py-2 rounded-xl">Copy WhatsApp Summary</button>
+          <button onclick="exportAllotmentCSV()" class="flex-1 bg-slate-800 text-white text-xs font-bold py-2 rounded-xl">Export CSV</button>
+        </div>
+        <div id="allotmentTable" class="max-h-64 overflow-y-auto divide-y divide-slate-800 text-xs"></div>
+      </div>
+
+      <div class="glass rounded-2xl p-4">
+        <h3 class="font-bold text-xs text-slate-300 uppercase mb-2">Official Registrar Links</h3>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <a href="https://in.mpms.mufg.com/Initial_Offer/public-issues.html" target="_blank" class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-sky-400 font-semibold text-center">MUFG / Link Intime ↗</a>
+          <a href="https://ipostatus.kfintech.com/" target="_blank" class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-sky-400 font-semibold text-center">KFintech ↗</a>
+          <a href="https://ipo.bigshareonline.com/IPO_Status.html" target="_blank" class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-sky-400 font-semibold text-center">Bigshare ↗</a>
+          <a href="https://www.skylinerta.com/ipo.php" target="_blank" class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-sky-400 font-semibold text-center">Skyline ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ADMIN CONTROL & BROKERAGE EARNINGS -->
+    <section id="tab-admin" class="hidden space-y-3">
+      <!-- Brokerage Earnings -->
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-bold text-sm text-white">Platform Brokerage Earnings</h2>
+            <p class="text-[11px] text-slate-400">Rate: ₹<span id="brokRateDisp">100</span> per ₹1,00,000 Turnover</p>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400 uppercase">Total Earned</div>
+            <div id="adminTotalBrok" class="text-lg font-black text-emerald-400">₹0</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-xs text-slate-300 shrink-0">₹ per Lakh:</label>
+          <input id="brokRateInput" type="number" value="100" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" />
+          <button onclick="updateBrokerageRate()" class="bg-sky-500 text-slate-950 font-bold text-xs px-3 py-1 rounded-lg">Save</button>
+        </div>
+        <div class="text-xs text-slate-400">Total Turnover: <span id="adminTotalTurnover" class="text-white font-bold">₹0</span></div>
+      </div>
+
+      <!-- Virtual Money Allocation (100x Leverage) -->
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-sm text-white">Give / Deduct Virtual Money (100x Power)</h2>
+        <div id="adminUserList" class="space-y-2"></div>
+        <div class="flex gap-2 pt-2 border-t border-slate-800">
+          <input id="newUserName" placeholder="New Trader Name..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+          <input id="newUserCash" type="number" placeholder="₹ Cash" value="10000" class="w-24 bg-slate-900 border border-slate-700 rounded-xl px-2 py-2 text-xs text-white outline-none" />
+          <button onclick="addNewUser()" class="bg-emerald-500 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-xl">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Brokerage Ledger -->
+      <div class="glass rounded-2xl p-4 space-y-2">
+        <h3 class="font-bold text-xs text-slate-300 uppercase">Brokerage Ledger</h3>
+        <div id="brokLedgerList" class="space-y-1.5 max-h-56 overflow-y-auto text-xs"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 glass border-t border-slate-800 px-2 py-2" style="padding-bottom: calc(8px + var(--sab));">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 gap-1 text-center">
+      <button onclick="switchTab('market')" id="nav-market" class="nav-btn py-1.5 rounded-xl text-[11px] font-bold text-sky-400 bg-sky-500/15">📈 IPO Rates</button>
+      <button onclick="switchTab('trades')" id="nav-trades" class="nav-btn py-1.5 rounded-xl text-[11px] font-bold text-slate-400">📋 Trades/PAN</button>
+      <button onclick="switchTab('allotment')" id="nav-allotment" class="nav-btn py-1.5 rounded-xl text-[11px] font-bold text-slate-400">✅ Allotment</button>
+      <button onclick="switchTab('admin')" id="nav-admin" class="nav-btn py-1.5 rounded-xl text-[11px] font-bold text-slate-400">👑 Admin</button>
+    </div>
+  </nav>
+
+  <!-- TRADE MODAL (Bulk Sell / Buy 50+ Apps) -->
+  <div id="tradeModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="glass w-full max-w-md rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="tmTitle" class="font-extrabold text-base text-white">Trade IPO</h3>
+          <p id="tmSub" class="text-[11px] text-slate-400"></p>
+        </div>
+        <button onclick="closeModal('tradeModal')" class="text-slate-400 text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="tmSideSell" onclick="setTradeSide('SELL')" class="py-2 rounded-xl text-xs font-extrabold bg-rose-500 text-white">SELL Bulk Apps</button>
+        <button id="tmSideBuy" onclick="setTradeSide('BUY')" class="py-2 rounded-xl text-xs font-extrabold bg-slate-800 text-slate-300">BUY Bulk Apps</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] text-slate-400">Category</label>
+          <select id="tmCategory" onchange="updateTradePreview()" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white">
+            <option value="Retail">Retail (1 Lot)</option>
+            <option value="sHNI">sHNI (₹2L+)</option>
+            <option value="bHNI">bHNI (₹10L+)</option>
+            <option value="Shareholder">Shareholder</option>
+            <option value="Employee">Employee</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[11px] text-slate-400">Deal Type</label>
+          <select id="tmDealType" onchange="updateTradePreview()" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white">
+            <option value="Kostak">Kostak (Guaranteed)</option>
+            <option value="Sauda">Subject to Sauda</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between text-[11px] text-slate-400">
+          <span>Quantity (Applications)</span>
+          <span class="text-sky-400 font-semibold">No upfront app needed!</span>
+        </div>
+        <div class="flex gap-1.5 mt-1">
+          <input id="tmQty" type="number" min="1" value="50" oninput="updateTradePreview()" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white" />
+          <button onclick="setQty(10)" class="px-2.5 bg-slate-800 rounded-xl text-xs font-bold">10</button>
+          <button onclick="setQty(50)" class="px-2.5 bg-slate-800 rounded-xl text-xs font-bold">50</button>
+          <button onclick="setQty(100)" class="px-2.5 bg-slate-800 rounded-xl text-xs font-bold">100</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1 text-xs">
+        <div class="flex justify-between"><span class="text-slate-400">Rate / Application:</span><span id="tmRate" class="font-bold text-white">₹0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Total Turnover:</span><span id="tmTurnover" class="font-bold text-sky-400">₹0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">1% Margin Blocked (100x):</span><span id="tmMargin" class="font-bold text-amber-400">₹0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Platform Brokerage:</span><span id="tmBrok" class="font-bold text-emerald-400">₹0</span></div>
+      </div>
+
+      <button onclick="executeTrade()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 rounded-xl text-sm">Confirm Bulk Trade</button>
+    </div>
+  </div>
+
+  <!-- MANUAL RATE OVERRIDE MODAL -->
+  <div id="rateModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="glass w-full max-w-md rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="rmTitle" class="font-extrabold text-base text-white">Hybrid Rate Control</h3>
+        <button onclick="closeModal('rateModal')" class="text-slate-400 text-lg font-bold px-2">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="rmModeAuto" onclick="setRateMode('AUTO')" class="py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">AUTO (Rumour GMP)</button>
+        <button id="rmModeManual" onclick="setRateMode('MANUAL')" class="py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">MANUAL Override</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div><label class="text-slate-400">Custom GMP (₹)</label><input id="rmGmp" type="number" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" /></div>
+        <div><label class="text-slate-400">Retail Kostak (₹)</label><input id="rmKostak" type="number" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" /></div>
+        <div><label class="text-slate-400">Retail Sauda (₹)</label><input id="rmSauda" type="number" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" /></div>
+        <div><label class="text-slate-400">sHNI Kostak (₹)</label><input id="rmShni" type="number" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" /></div>
+      </div>
+      <button onclick="saveRateOverride()" class="w-full bg-sky-500 text-slate-950 font-extrabold py-2.5 rounded-xl text-sm">Save Rate Settings</button>
+    </div>
+  </div>
+
+  <!-- PAN SUBMISSION MODAL -->
+  <div id="panModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="glass w-full max-w-md rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base text-white">Submit Application PANs</h3>
+          <p id="pmSub" class="text-[11px] text-amber-400"></p>
+        </div>
+        <button onclick="closeModal('panModal')" class="text-slate-400 text-lg font-bold px-2">✕</button>
+      </div>
+      <textarea id="pmInput" rows="5" placeholder="Paste PANs (1 per line or comma separated)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs text-white font-mono"></textarea>
+      <div class="flex gap-2">
+        <button onclick="quickFillTradePans()" class="flex-1 bg-slate-800 text-slate-200 text-xs font-bold py-2.5 rounded-xl">Quick Fill Sample PANs</button>
+        <button onclick="saveTradePans()" class="flex-1 bg-emerald-500 text-slate-950 text-xs font-extrabold py-2.5 rounded-xl">Save PANs</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FALLBACK_IPOS = [
+      { id: "transline-tech", name: "Transline Technologies", type: "Mainboard", status: "Open", priceLow: 252, priceHigh: 265, lotSize: 56, gmp: 15, subscription: { qib: 1.2, nii: 2.4, retail: 3.1, total: 2.3 }, openDate: "2026-12-28", closeDate: "2026-12-30", allotmentDate: "2026-12-31", listingDate: "2027-01-04", registrar: "MUFG Intime", mode: "AUTO", manualRates: null },
+      { id: "oswal-cables", name: "Oswal Cables", type: "Mainboard", status: "Open", priceLow: 100, priceHigh: 106, lotSize: 141, gmp: 6, subscription: { qib: 0.8, nii: 1.6, retail: 2.2, total: 1.5 }, openDate: "2026-12-28", closeDate: "2026-12-30", allotmentDate: "2026-12-31", listingDate: "2027-01-04", registrar: "KFintech", mode: "AUTO", manualRates: null },
+      { id: "shriram-food", name: "Shriram Food Industry", type: "Mainboard", status: "Open", priceLow: 52, priceHigh: 57, lotSize: 260, gmp: 0, subscription: { qib: 0.4, nii: 0.9, retail: 1.4, total: 0.9 }, openDate: "2026-12-28", closeDate: "2026-12-30", allotmentDate: "2026-12-31", listingDate: "2027-01-04", registrar: "Bigshare", mode: "AUTO", manualRates: null },
+      { id: "conceptia-tech-sme", name: "Conceptia Technologies", type: "SME", status: "Open", priceLow: 77, priceHigh: 81, lotSize: 1600, gmp: 50, subscription: { qib: 4.5, nii: 18.2, retail: 26.8, total: 19.4 }, openDate: "2026-12-28", closeDate: "2026-12-30", allotmentDate: "2026-12-31", listingDate: "2027-01-04", registrar: "Skyline", mode: "AUTO", manualRates: null }
+    ];
+
+    const RUMOURS = [
+      { text: "Strong QIB anchor book buzz — grey market buyers active!", delta: 4 },
+      { text: "HNI funding rates steady; Kostak demand picking up.", delta: 3 },
+      { text: "Retail oversubscription crossing estimates — GMP firm.", delta: 5 },
+      { text: "Mild profit booking in grey market ahead of closing.", delta: -3 },
+      { text: "SME operators quoting higher Subject-to-Sauda bids.", delta: 6 },
+      { text: "Cautious sentiment in secondary market; flat GMP bids.", delta: -2 }
+    ];
+
+    const STORAGE_KEY = "ipo_pulse_pro_v3";
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
+      activeUserId: "u1",
+      brokeragePerLakh: 100,
+      autoEngine: true,
+      users: [
+        { id: "u1", name: "Admin (You)", cash: 50000, marginUsed: 0 },
+        { id: "u2", name: "Rahul Trader", cash: 10000, marginUsed: 0 },
+        { id: "u3", name: "Patel Desk", cash: 25000, marginUsed: 0 }
+      ],
+      ipos: FALLBACK_IPOS,
+      manualOverrides: {},
+      trades: [],
+      brokerageLedger: []
+    };
+
+    let currentFilter = "ALL";
+    let activeTradeIpoId = null;
+    let activeTradeSide = "SELL";
+    let activeRateIpoId = null;
+    let activeRateMode = "AUTO";
+    let activePanTradeId = null;
+    let lastAllotmentResults = [];
+
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function fmt(n) { return "₹" + Math.round(n).toLocaleString("en-IN"); }
+    function getActiveUser() { return state.users.find(u => u.id === state.activeUserId) || state.users[0]; }
+
+    function calcCategoryRates(ipo) {
+      const lotProfit = Math.max(0, ipo.gmp * ipo.lotSize);
+      const retailSub = Math.max(1, (ipo.subscription && ipo.subscription.retail) || 2);
+      const niiSub = Math.max(1, (ipo.subscription && ipo.subscription.nii) || 3);
+      const probRetail = Math.min(1, 1 / retailSub);
+      const probNii = Math.min(1, 1 / niiSub);
+
+      let retailKostak = Math.round(lotProfit * probRetail * 0.85);
+      let retailSauda = Math.round(lotProfit * 0.82);
+      let shniKostak = Math.round(lotProfit * 14 * probNii * 0.65);
+
+      if (ipo.mode === "MANUAL" && ipo.manualRates) {
+        retailKostak = ipo.manualRates.kostak;
+        retailSauda = ipo.manualRates.sauda;
+        shniKostak = ipo.manualRates.shni;
+      }
+
+      return {
+        Retail: { Kostak: retailKostak, Sauda: retailSauda },
+        sHNI: { Kostak: shniKostak, Sauda: Math.round(retailSauda * 13.5) },
+        bHNI: { Kostak: Math.round(shniKostak * 4.2), Sauda: Math.round(retailSauda * 65) },
+        Shareholder: { Kostak: Math.round(retailKostak * 1.15), Sauda: Math.round(retailSauda * 0.95) },
+        Employee: { Kostak: Math.round(retailKostak * 1.25), Sauda: Math.round(retailSauda * 1.0) }
+      };
+    }
+
+    async function syncLiveIPOs(showAlert = false) {
+      try {
+        const res = await fetch("./ipos.json?t=" + Date.now());
+        if (!res.ok) throw new Error("Not hosted");
+        const data = await res.json();
+        if (data.ipos && data.ipos.length) {
+          state.ipos = data.ipos.map(item => {
+            const ov = state.manualOverrides[item.id];
+            if (ov && ov.mode === "MANUAL") {
+              return { ...item, gmp: ov.gmp, mode: "MANUAL", manualRates: ov.manualRates };
+            }
+            return { ...item, mode: "AUTO", manualRates: null };
+          });
+          document.getElementById("lastSyncText").textContent = "Synced: " + (data.lastUpdated ? new Date(data.lastUpdated).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "Just now");
+          saveState();
+          renderAll();
+          if (showAlert) alert("Live IPOs synced successfully!");
+        }
+      } catch (e) {
+        if (showAlert) alert("Local/Offline mode active. Host on GitHub Pages for automatic live sync!");
+      }
+    }
+
+    function renderHeader() {
+      const sw = document.getElementById("userSwitcher");
+      sw.innerHTML = state.users.map(u => `<option value="${u.id}" ${u.id === state.activeUserId ? "selected" : ""}>${u.name}</option>`).join("");
+      const u = getActiveUser();
+      const limit = Math.max(0, (u.cash - u.marginUsed) * 100);
+      document.getElementById("hdrCash").textContent = fmt(u.cash);
+      document.getElementById("hdrLimit").textContent = fmt(limit);
+      document.getElementById("hdrMargin").textContent = fmt(u.marginUsed);
+    }
+
+    function renderMarket() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase();
+      const list = document.getElementById("ipoList");
+      const filtered = state.ipos.filter(i => (currentFilter === "ALL" || i.type === currentFilter) && i.name.toLowerCase().includes(q));
+
+      list.innerHTML = filtered.map(ipo => {
+        const rates = calcCategoryRates(ipo);
+        const gainPct = ipo.priceHigh ? ((ipo.gmp / ipo.priceHigh) * 100).toFixed(1) : "0.0";
+        const isManual = ipo.mode === "MANUAL";
+        return `
+          <div id="card-${ipo.id}" class="glass rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded ${ipo.type === 'SME' ? 'bg-purple-500/20 text-purple-300' : 'bg-sky-500/20 text-sky-300'}">${ipo.type}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">${ipo.status}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded ${isManual ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-400'}">${isManual ? 'MANUAL' : 'AUTO GMP'}</span>
+                </div>
+                <h3 class="font-extrabold text-base text-white mt-1">${ipo.name}</h3>
+                <p class="text-[11px] text-slate-400">Price: ₹${ipo.priceLow}–₹${ipo.priceHigh} • Lot: ${ipo.lotSize} • Allot: ${ipo.allotmentDate}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-[10px] text-slate-400 uppercase">Live GMP</div>
+                <div class="text-lg font-black ${ipo.gmp >= 0 ? 'text-emerald-400' : 'text-rose-400'}">₹${ipo.gmp}</div>
+                <div class="text-[11px] font-bold ${ipo.gmp >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${ipo.gmp >= 0 ? '+' : ''}${gainPct}%</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center bg-slate-900/80 rounded-xl p-2 text-xs">
+              <div><div class="text-[10px] text-slate-400">Retail Kostak</div><div class="font-bold text-white">${fmt(rates.Retail.Kostak)}</div></div>
+              <div><div class="text-[10px] text-slate-400">Retail Sauda</div><div class="font-bold text-sky-400">${fmt(rates.Retail.Sauda)}</div></div>
+              <div><div class="text-[10px] text-slate-400">sHNI Kostak</div><div class="font-bold text-amber-400">${fmt(rates.sHNI.Kostak)}</div></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="openTradeModal('${ipo.id}','SELL')" class="bg-rose-500/90 hover:bg-rose-500 text-white text-xs font-extrabold py-2 rounded-xl">SELL Bulk</button>
+              <button onclick="openTradeModal('${ipo.id}','BUY')" class="bg-emerald-500/90 hover:bg-emerald-500 text-slate-950 text-xs font-extrabold py-2 rounded-xl">BUY Bulk</button>
+              <button onclick="openRateModal('${ipo.id}')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold py-2 rounded-xl">✎ Edit Rates</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="text-center text-xs text-slate-400 py-8">No IPOs found.</div>`;
+    }
+
+    function openTradeModal(ipoId, side) {
+      activeTradeIpoId = ipoId;
+      const ipo = state.ipos.find(i => i.id === ipoId);
+      document.getElementById("tmTitle").textContent = ipo.name;
+      document.getElementById("tmSub").textContent = `Allotment: ${ipo.allotmentDate} • PAN Deadline: 1 day prior`;
+      setTradeSide(side);
+      document.getElementById("tradeModal").classList.remove("hidden");
+    }
+
+    function setTradeSide(side) {
+      activeTradeSide = side;
+      document.getElementById("tmSideSell").className = side === "SELL" ? "py-2 rounded-xl text-xs font-extrabold bg-rose-500 text-white" : "py-2 rounded-xl text-xs font-extrabold bg-slate-800 text-slate-300";
+      document.getElementById("tmSideBuy").className = side === "BUY" ? "py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950" : "py-2 rounded-xl text-xs font-extrabold bg-slate-800 text-slate-300";
+      updateTradePreview();
+    }
+
+    function setQty(q) { document.getElementById("tmQty").value = q; updateTradePreview(); }
+
+    function updateTradePreview() {
+      const ipo = state.ipos.find(i => i.id === activeTradeIpoId);
+      if (!ipo) return;
+      const cat = document.getElementById("tmCategory").value;
+      const deal = document.getElementById("tmDealType").value;
+      const qty = Math.max(1, parseInt(document.getElementById("tmQty").value || "1", 10));
+      const rates = calcCategoryRates(ipo);
+      const rate = Math.max(50, rates[cat][deal] || 200);
+      const turnover = rate * qty;
+      const margin = Math.ceil(turnover / 100); // 100x leverage => 1% margin
+      const brok = Math.max(1, Math.round((turnover / 100000) * state.brokeragePerLakh));
+
+      document.getElementById("tmRate").textContent = fmt(rate);
+      document.getElementById("tmTurnover").textContent = fmt(turnover);
+      document.getElementById("tmMargin").textContent = fmt(margin);
+      document.getElementById("tmBrok").textContent = fmt(brok);
+    }
+
+    function executeTrade() {
+      const ipo = state.ipos.find(i => i.id === activeTradeIpoId);
+      const user = getActiveUser();
+      const cat = document.getElementById("tmCategory").value;
+      const deal = document.getElementById("tmDealType").value;
+      const qty = Math.max(1, parseInt(document.getElementById("tmQty").value || "1", 10));
+      const rates = calcCategoryRates(ipo);
+      const rate = Math.max(50, rates[cat][deal] || 200);
+      const turnover = rate * qty;
+      const margin = Math.ceil(turnover / 100);
+      const brok = Math.max(1, Math.round((turnover / 100000) * state.brokeragePerLakh));
+
+      if (user.cash - user.marginUsed < margin + brok) {
+        alert("Insufficient Virtual Cash for 1% margin + brokerage. Ask Admin to add Virtual Money!");
+        return;
+      }
+
+      user.cash -= brok;
+      user.marginUsed += margin;
+
+      const trade = {
+        id: "T" + Date.now(),
+        userId: user.id,
+        userName: user.name,
+        ipoId: ipo.id,
+        ipoName: ipo.name,
+        allotmentDate: ipo.allotmentDate,
+        side: activeTradeSide,
+        category: cat,
+        dealType: deal,
+        qty,
+        rate,
+        turnover,
+        margin,
+        brokerage: brok,
+        pans: [],
+        time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
+      };
+      state.trades.unshift(trade);
+      state.brokerageLedger.unshift({
+        time: trade.time,
+        user: user.name,
+        desc: `${trade.side} ${qty} ${ipo.name} (${cat})`,
+        turnover,
+        brokerage: brok
+      });
+
+      saveState();
+      closeModal("tradeModal");
+      renderAll();
+      switchTab("trades");
+    }
+
+    function renderTrades() {
+      const u = getActiveUser();
+      const myTrades = state.trades.filter(t => t.userId === u.id);
+      document.getElementById("tradeCountBadge").textContent = `${myTrades.length} Trades`;
+      const box = document.getElementById("tradesList");
+
+      box.innerHTML = myTrades.map(t => {
+        const panDone = t.pans.length >= t.qty;
+        return `
+          <div class="glass rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${t.side === 'SELL' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${t.side} ${t.qty} APPS</span>
+                  <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">${t.category} • ${t.dealType}</span>
+                </div>
+                <h3 class="font-bold text-sm text-white mt-1">${t.ipoName}</h3>
+                <p class="text-[11px] text-slate-400">Rate: ${fmt(t.rate)} • Turnover: ${fmt(t.turnover)} • Brok: ${fmt(t.brokerage)}</p>
+              </div>
+              <span class="text-[10px] text-slate-400">${t.time}</span>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+              <span class="text-[11px] font-semibold ${panDone ? 'text-emerald-400' : 'text-amber-400'}">
+                ${panDone ? '✅ All PANs Verified' : `⚠️ PAN Due before ${t.allotmentDate}`}
+              </span>
+              <button onclick="openPanModal('${t.id}')" class="text-xs font-bold px-3 py-1.5 rounded-xl ${panDone ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500 text-slate-950'}">
+                PANs (${t.pans.length}/${t.qty})
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="text-center text-xs text-slate-400 py-10">No trades yet. Go to IPO Rates to sell/buy bulk applications!</div>`;
+    }
+
+    function openPanModal(tradeId) {
+      activePanTradeId = tradeId;
+      const t = state.trades.find(x => x.id === tradeId);
+      document.getElementById("pmSub").textContent = `${t.ipoName} • Need ${t.qty} PANs before ${t.allotmentDate}`;
+      document.getElementById("pmInput").value = t.pans.join("\n");
+      document.getElementById("panModal").classList.remove("hidden");
+    }
+
+    function randomPAN() {
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      const rL = () => letters[Math.floor(Math.random() * 26)];
+      const rD = () => Math.floor(Math.random() * 10);
+      return `${rL()}${rL()}${rL()}P${rL()}${rD()}${rD()}${rD()}${rD()}${rL()}`;
+    }
+
+    function quickFillTradePans() {
+      const t = state.trades.find(x => x.id === activePanTradeId);
+      const arr = Array.from({ length: t.qty }, () => randomPAN());
+      document.getElementById("pmInput").value = arr.join("\n");
+    }
+
+    function saveTradePans() {
+      const t = state.trades.find(x => x.id === activePanTradeId);
+      const raw = document.getElementById("pmInput").value.toUpperCase();
+      const pans = raw.split(/[\s,;]+/).map(s => s.trim()).filter(s => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s));
+      t.pans = Array.from(new Set(pans));
+      saveState();
+      closeModal("panModal");
+      renderTrades();
+    }
+
+    function openRateModal(ipoId) {
+      activeRateIpoId = ipoId;
+      const ipo = state.ipos.find(i => i.id === ipoId);
+      const rates = calcCategoryRates(ipo);
+      document.getElementById("rmTitle").textContent = ipo.name + " — Rate Control";
+      document.getElementById("rmGmp").value = ipo.gmp;
+      document.getElementById("rmKostak").value = rates.Retail.Kostak;
+      document.getElementById("rmSauda").value = rates.Retail.Sauda;
+      document.getElementById("rmShni").value = rates.sHNI.Kostak;
+      setRateMode(ipo.mode || "AUTO");
+      document.getElementById("rateModal").classList.remove("hidden");
+    }
+
+    function setRateMode(m) {
+      activeRateMode = m;
+      document.getElementById("rmModeAuto").className = m === "AUTO" ? "py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950" : "py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300";
+      document.getElementById("rmModeManual").className = m === "MANUAL" ? "py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950" : "py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300";
+    }
+
+    function saveRateOverride() {
+      const ipo = state.ipos.find(i => i.id === activeRateIpoId);
+      ipo.mode = activeRateMode;
+      if (activeRateMode === "MANUAL") {
+        ipo.gmp = parseInt(document.getElementById("rmGmp").value || "0", 10);
+        ipo.manualRates = {
+          kostak: parseInt(document.getElementById("rmKostak").value || "0", 10),
+          sauda: parseInt(document.getElementById("rmSauda").value || "0", 10),
+          shni: parseInt(document.getElementById("rmShni").value || "0", 10)
+        };
+        state.manualOverrides[ipo.id] = { mode: "MANUAL", gmp: ipo.gmp, manualRates: ipo.manualRates };
+      } else {
+        ipo.manualRates = null;
+        delete state.manualOverrides[ipo.id];
+      }
+      saveState();
+      closeModal("rateModal");
+      renderMarket();
+    }
+
+    function renderAllotmentTab() {
+      const sel = document.getElementById("allotIpoSelect");
+      sel.innerHTML = state.ipos.map(i => `<option value="${i.id}">${i.name} (${i.type})</option>`).join("");
+    }
+
+    function pullPansFromTrades() {
+      const allPans = state.trades.flatMap(t => t.pans);
+      if (!allPans.length) { alert("No PANs submitted in trades yet!"); return; }
+      document.getElementById("bulkPanInput").value = Array.from(new Set(allPans)).join("\n");
+    }
+
+    function loadSamplePans() {
+      document.getElementById("bulkPanInput").value = Array.from({ length: 10 }, () => randomPAN()).join("\n");
+    }
+
+    function runBulkAllotment() {
+      const ipoId = document.getElementById("allotIpoSelect").value;
+      const ipo = state.ipos.find(i => i.id === ipoId) || state.ipos[0];
+      const raw = document.getElementById("bulkPanInput").value.toUpperCase();
+      const pans = Array.from(new Set(raw.split(/[\s,;]+/).map(s => s.trim()).filter(s => s.length >= 8)));
+      if (!pans.length) { alert("Please paste valid PAN numbers first."); return; }
+
+      const sub = Math.max(1, (ipo.subscription && ipo.subscription.retail) || 2.5);
+      const prob = Math.min(0.85, 1 / sub);
+      lastAllotmentResults = pans.map(pan => {
+        const won = Math.random() < prob;
+        return { pan, ipo: ipo.name, status: won ? "ALLOTTED" : "NOT ALLOTTED", shares: won ? ipo.lotSize : 0 };
+      });
+
+      const wonCount = lastAllotmentResults.filter(r => r.status === "ALLOTTED").length;
+      document.getElementById("alTotal").textContent = pans.length;
+      document.getElementById("alWon").textContent = wonCount;
+      document.getElementById("alLost").textContent = pans.length - wonCount;
+      document.getElementById("allotmentTable").innerHTML = lastAllotmentResults.map(r => `
+        <div class="py-2 flex items-center justify-between">
+          <span class="font-mono font-bold text-slate-200">${r.pan}</span>
+          <span class="px-2 py-0.5 rounded font-bold text-[10px] ${r.status === 'ALLOTTED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${r.status}${r.shares ? ` (${r.shares} sh)` : ''}</span>
+        </div>
+      `).join("");
+      document.getElementById("allotmentResultsBox").classList.remove("hidden");
+    }
+
+    function copyWhatsAppSummary() {
+      if (!lastAllotmentResults.length) return;
+      const won = lastAllotmentResults.filter(r => r.status === "ALLOTTED");
+      const text = `*${lastAllotmentResults[0].ipo} — Bulk Allotment Summary*\nTotal Checked: ${lastAllotmentResults.length}\n✅ Allotted: ${won.length}\n❌ Not Allotted: ${lastAllotmentResults.length - won.length}\n\n*Allotted PANs:*\n` + (won.map(w => `• ${w.pan} (${w.shares} sh)`).join("\n") || "None");
+      navigator.clipboard.writeText(text).then(() => alert("WhatsApp summary copied!"));
+    }
+
+    function exportAllotmentCSV() {
+      if (!lastAllotmentResults.length) return;
+      const csv = "PAN,IPO,Status,Shares\n" + lastAllotmentResults.map(r => `${r.pan},${r.ipo},${r.status},${r.shares}`).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "bulk-allotment-results.csv";
+      a.click();
+    }
+
+    function renderAdmin() {
+      document.getElementById("brokRateDisp").textContent = state.brokeragePerLakh;
+      document.getElementById("brokRateInput").value = state.brokeragePerLakh;
+      const totalBrok = state.brokerageLedger.reduce((s, x) => s + x.brokerage, 0);
+      const totalTurn = state.brokerageLedger.reduce((s, x) => s + x.turnover, 0);
+      document.getElementById("adminTotalBrok").textContent = fmt(totalBrok);
+      document.getElementById("adminTotalTurnover").textContent = fmt(totalTurn);
+
+      document.getElementById("adminUserList").innerHTML = state.users.map(u => `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-xs text-white">${u.name}</div>
+            <div class="text-[11px] text-emerald-400">Cash: ${fmt(u.cash)} <span class="text-sky-400">(100x: ${fmt(u.cash * 100)})</span></div>
+          </div>
+          <div class="flex gap-1">
+            <button onclick="adjustUserCash('${u.id}', 10000)" class="bg-emerald-500/20 text-emerald-300 text-[11px] font-bold px-2 py-1 rounded-lg">+10k</button>
+            <button onclick="adjustUserCash('${u.id}', 50000)" class="bg-sky-500/20 text-sky-300 text-[11px] font-bold px-2 py-1 rounded-lg">+50k</button>
+            <button onclick="adjustUserCash('${u.id}', -10000)" class="bg-rose-500/20 text-rose-300 text-[11px] font-bold px-2 py-1 rounded-lg">-10k</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("brokLedgerList").innerHTML = state.brokerageLedger.map(l => `
+        <div class="bg-slate-900/80 rounded-lg p-2 flex items-center justify-between">
+          <div><div class="font-semibold text-slate-200">${l.desc}</div><div class="text-[10px] text-slate-400">${l.user} • Turnover ${fmt(l.turnover)} • ${l.time}</div></div>
+          <span class="font-extrabold text-emerald-400">+${fmt(l.brokerage)}</span>
+        </div>
+      `).join("") || `<div class="text-slate-400 text-center py-4">No brokerage earned yet.</div>`;
+    }
+
+    function adjustUserCash(uid, delta) {
+      const u = state.users.find(x => x.id === uid);
+      u.cash = Math.max(0, u.cash + delta);
+      saveState();
+      renderAll();
+    }
+
+    function addNewUser() {
+      const name = document.getElementById("newUserName").value.trim();
+      const cash = parseInt(document.getElementById("newUserCash").value || "10000", 10);
+      if (!name) return;
+      state.users.push({ id: "u" + Date.now(), name, cash: Math.max(0, cash), marginUsed: 0 });
+      document.getElementById("newUserName").value = "";
+      saveState();
+      renderAll();
+    }
+
+    function updateBrokerageRate() {
+      state.brokeragePerLakh = Math.max(1, parseInt(document.getElementById("brokRateInput").value || "100", 10));
+      saveState();
+      renderAdmin();
+    }
+
+    function switchUser(uid) { state.activeUserId = uid; saveState(); renderAll(); }
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll(".flt-btn").forEach(b => b.className = "flt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300");
+      document.getElementById("flt-" + f).className = "flt-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950";
+      renderMarket();
+    }
+
+    function switchTab(tab) {
+      ["market", "trades", "allotment", "admin"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+        document.getElementById("nav-" + t).className = t === tab
+          ? "nav-btn py-1.5 rounded-xl text-[11px] font-bold text-sky-400 bg-sky-500/15"
+          : "nav-btn py-1.5 rounded-xl text-[11px] font-bold text-slate-400";
+      });
+    }
+
+    function toggleAutoEngine() {
+      state.autoEngine = !state.autoEngine;
+      const btn = document.getElementById("autoToggleBtn");
+      btn.textContent = state.autoEngine ? "AUTO: ON" : "AUTO: OFF";
+      btn.className = state.autoEngine
+        ? "shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+        : "shrink-0 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700";
+      saveState();
+    }
+
+    // Auto Rumour-Driven GMP Engine (skips MANUAL locked IPOs)
+    setInterval(() => {
+      if (!state.autoEngine || !state.ipos.length) return;
+      const autoIpos = state.ipos.filter(i => i.mode !== "MANUAL");
+      if (!autoIpos.length) return;
+      const target = autoIpos[Math.floor(Math.random() * autoIpos.length)];
+      const r = RUMOURS[Math.floor(Math.random() * RUMOURS.length)];
+      target.gmp = Math.max(-20, target.gmp + r.delta);
+      document.getElementById("rumourTicker").textContent = `[${target.name}] ${r.text} (GMP ${r.delta >= 0 ? '+' : ''}${r.delta})`;
+      saveState();
+      renderMarket();
+      const card = document.getElementById("card-" + target.id);
+      if (card) card.classList.add(r.delta >= 0 ? "flash-up" : "flash-down");
+    }, 5000);
+
+    function renderAll() {
+      renderHeader();
+      renderMarket();
+      renderTrades();
+      renderAllotmentTab();
+      renderAdmin();
+    }
+
+    renderAll();
+    syncLiveIPOs(false);
+  </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+{
+  "lastUpdated": "2026-12-27T16:45:00+05:30",
+  "source": "IPO Pulse Auto-Sync",
+  "ipos": [
+    {
+      "id": "transline-tech",
+      "name": "Transline Technologies",
+      "type": "Mainboard",
+      "status": "Open",
+      "priceLow": 252,
+      "priceHigh": 265,
+      "lotSize": 56,
+      "gmp": 15,
+      "subscription": {
+        "qib": 1.2,
+        "nii": 2.4,
+        "retail": 3.1,
+        "total": 2.3
+      },
+      "openDate": "2026-12-28",
+      "closeDate": "2026-12-30",
+      "allotmentDate": "2026-12-31",
+      "listingDate": "2027-01-04",
+      "registrar": "MUFG Intime (Link Intime)",
+      "registrarUrl": "https://in.mpms.mufg.com/Initial_Offer/public-issues.html",
+      "mode": "AUTO",
+      "manualRates": null
+    },
+    {
+      "id": "oswal-cables",
+      "name": "Oswal Cables",
+      "type": "Mainboard",
+      "status": "Open",
+      "priceLow": 100,
+      "priceHigh": 106,
+      "lotSize": 141,
+      "gmp": 6,
+      "subscription": {
+        "qib": 0.8,
+        "nii": 1.6,
+        "retail": 2.2,
+        "total": 1.5
+      },
+      "openDate": "2026-12-28",
+      "closeDate": "2026-12-30",
+      "allotmentDate": "2026-12-31",
+      "listingDate": "2027-01-04",
+      "registrar": "KFintech",
+      "registrarUrl": "https://ipostatus.kfintech.com/",
+      "mode": "AUTO",
+      "manualRates": null
+    },
+    {
+      "id": "shriram-food",
+      "name": "Shriram Food Industry",
+      "type": "Mainboard",
+      "status": "Open",
+      "priceLow": 52,
+      "priceHigh": 57,
+      "lotSize": 260,
+      "gmp": 0,
+      "subscription": {
+        "qib": 0.4,
+        "nii": 0.9,
+        "retail": 1.4,
+        "total": 0.9
+      },
+      "openDate": "2026-12-28",
+      "closeDate": "2026-12-30",
+      "allotmentDate": "2026-12-31",
+      "listingDate": "2027-01-04",
+      "registrar": "Bigshare Services",
+      "registrarUrl": "https://ipo.bigshareonline.com/IPO_Status.html",
+      "mode": "AUTO",
+      "manualRates": null
+    },
+    {
+      "id": "conceptia-tech-sme",
+      "name": "Conceptia Technologies",
+      "type": "SME",
+      "status": "Open",
+      "priceLow": 77,
+      "priceHigh": 81,
+      "lotSize": 1600,
+      "gmp": 50,
+      "subscription": {
+        "qib": 4.5,
+        "nii": 18.2,
+        "retail": 26.8,
+        "total": 19.4
+      },
+      "openDate": "2026-12-28",
+      "closeDate": "2026-12-30",
+      "allotmentDate": "2026-12-31",
+      "listingDate": "2027-01-04",
+      "registrar": "Skyline Financial",
+      "registrarUrl": "https://www.skylinerta.com/ipo.php",
+      "mode": "AUTO",
+      "manualRates": null
+    }
+  ]
+}
